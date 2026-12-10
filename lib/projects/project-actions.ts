@@ -193,14 +193,14 @@ export const projectVotingAction = async (
        * drifts away from the actual votes.
        */
       const [project] = await tx
-        .select({ id: projects.id })
+        .select({ id: projects.id, status: projects.status })
         .from(projects)
         .where(eq(projects.id, projectId))
         .for("update")
         .limit(1)
 
-      if (!project) {
-        throw new Error("Project not found.")
+      if (!project || project.status !== "approved") {
+        throw new Error("Project is not open for voting.")
       }
 
     /**

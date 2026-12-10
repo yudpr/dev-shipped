@@ -4,6 +4,7 @@ import { projects, votes } from "@/db/schema";
 import { auth } from "@clerk/nextjs/server";
 import { and, count, desc, eq, ilike, type InferSelectModel, lt, or, sql, } from "drizzle-orm";
 import { connection } from "next/server";
+import { cacheTag } from "next/cache";
 import { escapeLike } from "../utils";
 
 export async function getFeaturedProjects() {
@@ -97,6 +98,19 @@ export async function getApprovedProjectSlugs() {
   return approvedProjectSlugs
 }
 
+export async function getApprovedProjectId(slug: string) {
+  "use cache"
+  cacheTag("project-visibility")
+
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.slug, slug), eq(projects.status, "approved")))
+    .limit(1)
+
+  return rows[0]?.id ?? null
+}
+
 export async function getProjectBySlug(slug: string) {
   const { userId } = await auth()  
 
@@ -114,7 +128,7 @@ export async function getProjectBySlug(slug: string) {
       userVote: votes.voteType
     })
     .from(projects)
-    .where(eq(projects.slug, slug))
+    .where(and(eq(projects.slug, slug), eq(projects.status, "approved")))
     .limit(1)
     .leftJoin(
       votes,

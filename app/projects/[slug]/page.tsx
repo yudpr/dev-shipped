@@ -2,8 +2,15 @@ import ProjectPage from "@/components/pages/project-page"
 import { getApprovedProjectSlugs } from "@/lib/projects/project-select"
 
 /**
+ * This route blocks instead of streaming its shell: the visibility check has
+ * to run before any HTML is sent so pending/rejected slugs answer 404 rather
+ * than a 200 page that only renders the 404 UI.
+ */
+export const instant = false
+
+/**
  * This is needed for optimizing dynamic routes and SEO,
- * because Next.js will memoize and pre-render these slugs 
+ * because Next.js will memoize and pre-render these slugs
  * in production.
  */
 export const generateStaticParams = async () => {

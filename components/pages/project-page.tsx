@@ -3,10 +3,19 @@ import Footer from "../organisms/footer"
 import ProjectSection from "../organisms/project-section"
 import { Suspense } from "react"
 import SkeletonLoading from "../atoms/skeleton-loading"
+import { getApprovedProjectId } from "@/lib/projects/project-select"
+import { notFound } from "next/navigation"
 
 type ProjectPageProps = { params: Promise<{ slug: string }> }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {
+  const { slug } = await params
+
+  // Resolve the visibility check before the shell streams, so a pending or
+  // rejected slug answers 404 instead of a 200 page containing the 404 UI.
+  const id = await getApprovedProjectId(slug)
+  if (!id) notFound()
+
   return (
     <>
       <Header />
