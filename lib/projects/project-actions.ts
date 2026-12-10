@@ -43,6 +43,16 @@ export const addProjectAction = async (data: ProjectSubmitFormData): Promise<Act
       return { success: false, error: "You must be signed-in to submit." }
     }
 
+    const client = await clerkClient()
+    const user = await client.users.getUser(userId)
+
+    const submittedBy =
+      user.fullName ||
+      [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+      user.username ||
+      user.primaryEmailAddress?.emailAddress ||
+      "anonymous"
+
     if (!targetOrgId) {
       const result = await createDefaultOrg()
       if (!result.success) {
@@ -66,9 +76,10 @@ export const addProjectAction = async (data: ProjectSubmitFormData): Promise<Act
     if (!validatedData.success) {
       return { success: false, error: "Validation Error:" + validatedData.error.issues.map(i => i.message).join("; ") + "." }
     }
-    await db.insert(projects).values({ 
-      ...validatedData.data, 
+    await db.insert(projects).values({
+      ...validatedData.data,
       userId,
+      submittedBy,
       organizationId: targetOrgId
     })
 
