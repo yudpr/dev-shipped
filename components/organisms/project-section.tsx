@@ -83,10 +83,12 @@ export default async function ProjectSection({params}: ProjectSectionProps) {
               </div>
               {
                 project.websiteUrl && (
-                  <CustomButton 
-                    asLink 
+                  <CustomButton
+                    asLink
                     variant="outline"
                     href={project.websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="w-full rounded-lg"
                   >
                     Visit Website 

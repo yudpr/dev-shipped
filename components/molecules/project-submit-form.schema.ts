@@ -21,7 +21,7 @@ export const formSchema = z.object({
     .min(5, "Description must be at least 5 characters")
     .max(5000, "Description must be at most 5000"),
   websiteUrl: z
-    .string(),
+    .httpUrl("Website URL must start with http:// or https://"),
   tags: z
     .array(z.string().min(1).max(20))
     .min(1, "Please add at least one tag")
