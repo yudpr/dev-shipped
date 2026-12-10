@@ -1,6 +1,6 @@
 "use client";
 
-import { ComponentProps, startTransition, useOptimistic } from "react";
+import { ComponentProps, useOptimistic, useTransition } from "react";
 import ProjectVotingButton from "../atoms/project-voting-button";
 import { Triangle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,8 @@ export default function ProjectVoting({
     }
   )
 
+  const [ isPending, startTransition ] = useTransition()
+
   const votingHandler = (incomingVote: IncomingVote) => {
     startTransition(async () => {
       
@@ -87,19 +89,23 @@ export default function ProjectVoting({
         projectVotingVariants({ size }),
         className
     )}>
-      <ProjectVotingButton 
+      <ProjectVotingButton
         aria-pressed={optimisticVotes.userVote === "up"}
+        aria-label="Upvote"
         intent="up-vote"
         size={size}
+        disabled={isPending}
         onClick={() => { votingHandler("up") }}
       >
         <Triangle className="size-4 fill-current stroke-0"/>
       </ProjectVotingButton>
       <span className="text-base font-semibold transition-colors text-foreground">{optimisticVotes.votes}</span>
-      <ProjectVotingButton 
+      <ProjectVotingButton
         aria-pressed={optimisticVotes.userVote === "down"}
+        aria-label="Downvote"
         intent="down-vote"
         size={size}
+        disabled={isPending}
         onClick={() => { votingHandler("down") }}
         >
         <Triangle className="size-4 fill-current stroke-0 rotate-180"/>

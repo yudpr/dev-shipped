@@ -186,8 +186,25 @@ export const projectVotingAction = async (
      * vote type.
      */
     await db.transaction(async (tx) => {
+      /**
+       * Serialize every vote change for this project. Without this row lock,
+       * two rapid clicks both read the same vote state: the second delete or
+       * update matches zero rows but still adjusts the counter, so vote_count
+       * drifts away from the actual votes.
+       */
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.id, projectId))
+        .for("update")
+        .limit(1)
+
+      if (!project) {
+        throw new Error("Project not found.")
+      }
+
     /**
-     * Look for an existing vote from the user. Executing this inside the 
+     * Look for an existing vote from the user. Executing this inside the
      * transaction block narrows the concurrency window, which earlier the app
      * opens 2 connections, select query connection and mutate connection with tx. 
      * 
