@@ -26,15 +26,25 @@ devShipped is a community platform for developers and indie hackers to launch th
 
 - Detail pages with tagline, description, tags, launch date, submitter, and website link
 - **Up/down voting with optimistic UI** — clicking the same arrow removes your vote, clicking the opposite one switches it
-- Votes and the project's vote counter are written **inside a single transaction**
+- Votes and the project's vote counter are written **inside a single transaction**, with a row lock so rapid clicks cannot desynchronize the counter
+- Vote buttons are disabled while a request is in flight
+- Pending and rejected projects are excluded from public routes and cannot be voted on
 
 ### Submission
 
 - Validated end-to-end with **Zod** on the client and again in the server action
+- Website URLs are validated as `http(s)` and open in a new tab
+- The submitter's Clerk display name is stored with the project
 - Slug auto-generated from the project name, with a lock to edit it manually
 - **Debounced live slug availability check** with stale-request guarding
 - Searchable tag combobox that also lets users create new tags
-- Submissions are stored with a `pending` status, ready for a moderation queue
+- Submissions are stored with a `pending` status and wait in the moderation queue
+
+### Moderation
+
+- **`/admin` review queue** for pending submissions, guarded by a Clerk user ID allowlist (`ADMIN_USER_IDS`)
+- Approve or reject a project; approving publishes it immediately and makes its detail page reachable
+- Non-admins are redirected home before any project data is read
 
 ### Auth & workspaces
 
@@ -66,10 +76,11 @@ The app uses the App Router with a thin route layer and a server-component read 
 
 ```
 app/                 Route entry points (thin wrappers around components/pages)
+  admin/             Moderation queue route
 components/
   atoms/             Primitives: buttons, inputs, badges, logo, voting button
   molecules/         Composed units: project card, voting widget, submit form
-  organisms/         Sections: header, footer, hero, explore, project detail
+  organisms/         Sections: header, footer, hero, explore, project detail, moderation
   pages/             Page-level composition
   ui/                shadcn/ui + Base UI building blocks
 db/
@@ -77,6 +88,7 @@ db/
   index.ts           Pooled Neon client
   seed.ts            Seed script
 lib/
+  auth/              Admin allowlist
   projects/          Read queries and server actions
 ```
 
@@ -88,7 +100,7 @@ lib/
 
 ### Voting transaction
 
-A vote click resolves to one of three transitions — *new vote*, *undo*, or *switch*. Each runs in a Postgres transaction that selects the user's existing vote, mutates the `votes` row, and adjusts the denormalized `projects.vote_count` in one unit. A `unique(user_id, project_id)` index guarantees a user can never hold more than one vote per project.
+A vote click resolves to one of three transitions — *new vote*, *undo*, or *switch*. Each runs in a Postgres transaction that first locks the project row with `FOR UPDATE`, then reads the user's existing vote, mutates the `votes` row, and adjusts the denormalized `projects.vote_count` in one unit. The lock serializes concurrent clicks for the same project, so the counter can never drift from the vote rows; a `unique(user_id, project_id)` index still guarantees one vote row per user per project.
 
 ## Getting started
 
@@ -131,6 +143,9 @@ Open [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key |
 | `CLERK_SECRET_KEY` | Yes | Clerk secret key |
 | `DATABASE_URL` | Yes | Neon Postgres connection string |
+| `ADMIN_USER_IDS` | No | Comma-separated Clerk user IDs allowed to open `/admin` |
+
+To use the moderation queue, copy your user ID from the Clerk dashboard (Users → select your user) and set `ADMIN_USER_IDS` to it, then restart the dev server.
 
 ### Database
 
@@ -177,7 +192,7 @@ Notes:
 
 ## Roadmap
 
-- Moderation dashboard for reviewing, approving, and rejecting submissions
+- A "my submissions" dashboard so authors can track pending and approved projects
 - Comments and feedback threads on project pages
 - Rate limiting for server actions and the public slug-check endpoint
 - Automated tests and a CI pipeline (lint, typecheck, build, Storybook tests)
