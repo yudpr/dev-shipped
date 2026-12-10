@@ -7,7 +7,9 @@ import { db } from "@/db";
 import { projects, votes } from "@/db/schema";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { and, eq, sql } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/auth/admin";
 import { type CursorType, getExploreProjects } from "./project-select";
 
 type ActionResult =
@@ -292,8 +294,58 @@ export const projectVotingAction = async (
 }
 
 export const loadMoreExploreProjects = async (
-  searchParams: SearchParamsType, 
+  searchParams: SearchParamsType,
   cursor: CursorType
 ) => {
   return await getExploreProjects(searchParams, cursor)
+}
+
+/**
+ * Approve or reject a pending project. Only IDs in ADMIN_USER_IDS may call it.
+ */
+export const setProjectStatusAction = async (
+  projectId: number,
+  status: "approved" | "rejected"
+): Promise<ActionResult> => {
+  const adminId = await requireAdmin()
+
+  if (!adminId) {
+    return { success: false, error: "You are not authorized to review projects." }
+  }
+
+  const validated = z
+    .object({
+      projectId: z.number().int().positive(),
+      status: z.enum(["approved", "rejected"])
+    })
+    .safeParse({ projectId, status })
+
+  if (!validated.success) {
+    return { success: false, error: "Invalid review action." }
+  }
+
+  try {
+    const updated = await db
+      .update(projects)
+      .set({
+        status: validated.data.status,
+        approvedAt: validated.data.status === "approved" ? new Date() : null
+      })
+      .where(eq(projects.id, validated.data.projectId))
+      .returning({ id: projects.id })
+
+    if (!updated.length) {
+      return { success: false, error: "Project not found." }
+    }
+
+    // The detail route caches its visibility check under this tag. updateTag
+    // expires it immediately so the newly approved slug is reachable at once.
+    updateTag("project-visibility")
+    refresh()
+
+    return { success: true }
+  } catch (error) {
+    console.error(error)
+    return { success: false, error: "Failed to update the project." }
+  }
 }

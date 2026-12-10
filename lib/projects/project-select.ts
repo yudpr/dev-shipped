@@ -111,6 +111,38 @@ export async function getApprovedProjectId(slug: string) {
   return rows[0]?.id ?? null
 }
 
+export type ModerationProject = Pick<
+  InferSelectModel<typeof projects>,
+  | "id"
+  | "name"
+  | "slug"
+  | "tagline"
+  | "tags"
+  | "submittedBy"
+  | "voteCount"
+  | "createdAt"
+  | "status"
+>
+
+export async function getProjectsByStatus(status: ModerationProject["status"]) {
+  return db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      slug: projects.slug,
+      tagline: projects.tagline,
+      tags: projects.tags,
+      submittedBy: projects.submittedBy,
+      voteCount: projects.voteCount,
+      createdAt: projects.createdAt,
+      status: projects.status
+    })
+    .from(projects)
+    .where(eq(projects.status, status))
+    .orderBy(desc(projects.createdAt))
+    .limit(100)
+}
+
 export async function getProjectBySlug(slug: string) {
   const { userId } = await auth()  
 
