@@ -111,6 +111,42 @@ export async function getApprovedProjectId(slug: string) {
   return rows[0]?.id ?? null
 }
 
+export type DashboardProject = Pick<
+  InferSelectModel<typeof projects>,
+  | "id"
+  | "name"
+  | "slug"
+  | "tagline"
+  | "tags"
+  | "submittedBy"
+  | "voteCount"
+  | "createdAt"
+  | "status"
+>
+
+export async function getUserProjects(userId: string, organizationId: string | null) {
+  const ownership = organizationId
+    ? or(eq(projects.userId, userId), eq(projects.organizationId, organizationId))
+    : eq(projects.userId, userId)
+
+  return db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      slug: projects.slug,
+      tagline: projects.tagline,
+      tags: projects.tags,
+      submittedBy: projects.submittedBy,
+      voteCount: projects.voteCount,
+      createdAt: projects.createdAt,
+      status: projects.status
+    })
+    .from(projects)
+    .where(ownership)
+    .orderBy(desc(projects.createdAt))
+    .limit(100)
+}
+
 export type ModerationProject = Pick<
   InferSelectModel<typeof projects>,
   | "id"
