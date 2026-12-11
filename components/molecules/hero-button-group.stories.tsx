@@ -23,7 +23,7 @@ export const Default = {
   args: {
     children: (
       <>
-        <CustomButton href="/share">
+        <CustomButton href="/submit">
           <Share2 data-icon="inline-start"/>
           Share Your Project
         </CustomButton>

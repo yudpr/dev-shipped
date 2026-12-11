@@ -45,7 +45,7 @@ export default function HeroSection() {
           <HeroHeading>Don&apos;t Let Your Code Gather Dust. DevShipped It</HeroHeading>
           <HeroParagraph>The community platform for developers and indie hackers to launch their apps, share side projects, and get real feedback through upvotes. Stop building in secret.</HeroParagraph>
           <HeroButtonGroup>
-            <CustomButton href="/share" size="lg" intent="hero" asLink>
+            <CustomButton href="/submit" size="lg" intent="hero" asLink>
               <Share2 data-icon="inline-start"/>
               Share Your Project
             </CustomButton>
