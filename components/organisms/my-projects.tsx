@@ -30,13 +30,16 @@ const statusVariant = {
 export default function MyProjects({ projects }: { projects: DashboardProject[] }) {
   const [ items, setItems ] = useState(projects)
   const [ pending, setPending ] = useState<{ id: number; action: "withdraw" | "resubmit" } | null>(null)
+  const [ confirmingId, setConfirmingId ] = useState<number | null>(null)
   const router = useRouter()
 
   const withdraw = async (project: DashboardProject) => {
-    if (!window.confirm(`Withdraw "${project.name}"? This removes the submission.`)) {
+    if (confirmingId !== project.id) {
+      setConfirmingId(project.id)
       return
     }
 
+    setConfirmingId(null)
     setPending({ id: project.id, action: "withdraw" })
     const result = await withdrawProjectAction(project.id)
     setPending(null)
@@ -52,6 +55,7 @@ export default function MyProjects({ projects }: { projects: DashboardProject[] 
   }
 
   const resubmit = async (project: DashboardProject) => {
+    setConfirmingId(null)
     setPending({ id: project.id, action: "resubmit" })
     const result = await resubmitProjectAction(project.id)
     setPending(null)
@@ -86,6 +90,7 @@ export default function MyProjects({ projects }: { projects: DashboardProject[] 
     <div className="space-y-3">
       {items.map(project => {
         const isBusy = pending !== null
+        const isConfirming = confirmingId === project.id
         const isWithdrawing = pending?.id === project.id && pending.action === "withdraw"
         const isResubmitting = pending?.id === project.id && pending.action === "resubmit"
 
@@ -119,42 +124,50 @@ export default function MyProjects({ projects }: { projects: DashboardProject[] 
                 </Link>
               )}
               {project.status === "rejected" && (
-                <>
-                  <Button
-                    disabled={isBusy}
-                    size="sm"
-                    onClick={() => resubmit(project)}
-                  >
-                    {isResubmitting
-                      ? <Loader className="size-4 animate-spin" data-icon="inline-start" />
-                      : <RotateCcw className="size-4" data-icon="inline-start" />}
-                    Resubmit
-                  </Button>
+                <Button
+                  disabled={isBusy}
+                  size="sm"
+                  onClick={() => resubmit(project)}
+                >
+                  {isResubmitting
+                    ? <Loader className="size-4 animate-spin" data-icon="inline-start" />
+                    : <RotateCcw className="size-4" data-icon="inline-start" />}
+                  Resubmit
+                </Button>
+              )}
+              {(project.status === "pending" || project.status === "rejected") && (
+                isConfirming ? (
+                  <>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => withdraw(project)}
+                    >
+                      {isWithdrawing
+                        ? <Loader className="size-4 animate-spin" data-icon="inline-start" />
+                        : <Trash2 className="size-4" data-icon="inline-start" />}
+                      Confirm withdraw
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={isBusy}
                     onClick={() => withdraw(project)}
                   >
-                    {isWithdrawing
-                      ? <Loader className="size-4 animate-spin" data-icon="inline-start" />
-                      : <Trash2 className="size-4" data-icon="inline-start" />}
+                    <Trash2 className="size-4" data-icon="inline-start" />
                     Withdraw
                   </Button>
-                </>
-              )}
-              {project.status === "pending" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => withdraw(project)}
-                >
-                  {isWithdrawing
-                    ? <Loader className="size-4 animate-spin" data-icon="inline-start" />
-                    : <Trash2 className="size-4" data-icon="inline-start" />}
-                  Withdraw
-                </Button>
+                )
               )}
             </CardFooter>
           </Card>
