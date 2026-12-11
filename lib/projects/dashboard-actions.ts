@@ -7,6 +7,7 @@ import { z } from "zod"
 
 import { db } from "@/db"
 import { projects } from "@/db/schema"
+import { isOrganizationAdmin } from "@/lib/auth/orgs"
 
 type ActionResult =
   | { success: true }
@@ -17,7 +18,7 @@ type ActionResult =
  * organization it was submitted under.
  */
 async function getOwnedProject(projectId: number) {
-  const { userId, orgId, orgRole } = await auth()
+  const { userId } = await auth()
 
   if (!userId) return null
 
@@ -34,13 +35,12 @@ async function getOwnedProject(projectId: number) {
 
   if (!project) return null
 
-  // The author can manage their own project. Organization admins can manage
-  // projects submitted under their active organization. Plain members cannot.
+  // The author can manage their own project. An admin of the project's
+  // organization can manage any project published under that organization.
   const isAuthor = project.userId === userId
-  const isOrgAdmin =
-    !!orgId &&
-    project.organizationId === orgId &&
-    orgRole === "org:admin"
+  const isOrgAdmin = project.organizationId
+    ? await isOrganizationAdmin(userId, project.organizationId)
+    : false
 
   return isAuthor || isOrgAdmin ? project : null
 }

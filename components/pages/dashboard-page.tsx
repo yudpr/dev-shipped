@@ -7,10 +7,10 @@ interface DashboardPageProps {
   projects: DashboardProject[]
   pendingProjects: ModerationProject[]
   tab: "my" | "review"
-  isAdmin: boolean
+  canReview: boolean
 }
 
-export default function DashboardPage({ projects, pendingProjects, tab, isAdmin }: DashboardPageProps) {
+export default function DashboardPage({ projects, pendingProjects, tab, canReview }: DashboardPageProps) {
   return (
     <>
       <Header />
@@ -18,7 +18,7 @@ export default function DashboardPage({ projects, pendingProjects, tab, isAdmin 
         projects={projects}
         pendingProjects={pendingProjects}
         tab={tab}
-        isAdmin={isAdmin}
+        canReview={canReview}
       />
       <Footer />
     </>

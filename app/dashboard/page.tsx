@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import DashboardPage from "@/components/pages/dashboard-page"
 import SkeletonLoading from "@/components/atoms/skeleton-loading"
 import { isAdminUserId } from "@/lib/auth/admin"
+import { getAdminOrganizations } from "@/lib/auth/orgs"
 import {
   getProjectsByStatus,
   getUserProjects,
@@ -32,13 +33,20 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
     redirect("/")
   }
 
-  const isAdmin = isAdminUserId(userId)
-  const params = await searchParams
-  const tab = isAdmin && params.tab === "review" ? "review" : "my"
+  const platformAdmin = isAdminUserId(userId)
+  const adminOrganizations = platformAdmin ? [] : await getAdminOrganizations(userId)
+  const canReview = platformAdmin || adminOrganizations.length > 0
 
-  const pendingPromise: Promise<ModerationProject[]> = tab === "review"
-    ? getProjectsByStatus("pending")
-    : Promise.resolve([])
+  const params = await searchParams
+  const tab = canReview && params.tab === "review" ? "review" : "my"
+
+  let pendingPromise: Promise<ModerationProject[]> = Promise.resolve([])
+
+  if (tab === "review") {
+    pendingPromise = platformAdmin
+      ? getProjectsByStatus("pending")
+      : getProjectsByStatus("pending", adminOrganizations.map(org => org.id))
+  }
 
   const [ projects, pendingProjects ] = await Promise.all([
     getUserProjects(userId, orgId ?? null),
@@ -50,7 +58,7 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
       projects={projects}
       pendingProjects={pendingProjects}
       tab={tab}
-      isAdmin={isAdmin}
+      canReview={canReview}
     />
   )
 }

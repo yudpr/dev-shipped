@@ -2,7 +2,7 @@ import { cursorSchema, searchParamsSchema, type SearchParamsType } from "@/compo
 import { db } from "@/db";
 import { projects, votes } from "@/db/schema";
 import { auth } from "@clerk/nextjs/server";
-import { and, count, desc, eq, ilike, type InferSelectModel, lt, or, sql, } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, type InferSelectModel, lt, or, sql, } from "drizzle-orm";
 import { connection } from "next/server";
 import { cacheTag } from "next/cache";
 import { escapeLike } from "../utils";
@@ -160,7 +160,18 @@ export type ModerationProject = Pick<
   | "status"
 >
 
-export async function getProjectsByStatus(status: ModerationProject["status"]) {
+export async function getProjectsByStatus(
+  status: ModerationProject["status"],
+  organizationIds?: string[]
+) {
+  if (organizationIds && organizationIds.length === 0) {
+    return [] as ModerationProject[]
+  }
+
+  const filter = organizationIds
+    ? and(eq(projects.status, status), inArray(projects.organizationId, organizationIds))
+    : eq(projects.status, status)
+
   return db
     .select({
       id: projects.id,
@@ -174,7 +185,7 @@ export async function getProjectsByStatus(status: ModerationProject["status"]) {
       status: projects.status
     })
     .from(projects)
-    .where(eq(projects.status, status))
+    .where(filter)
     .orderBy(desc(projects.createdAt))
     .limit(100)
 }

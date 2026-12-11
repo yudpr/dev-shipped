@@ -13,14 +13,14 @@ interface DashboardSectionProps {
   projects: DashboardProject[]
   pendingProjects: ModerationProject[]
   tab: "my" | "review"
-  isAdmin: boolean
+  canReview: boolean
 }
 
 export default function DashboardSection({
   projects,
   pendingProjects,
   tab,
-  isAdmin
+  canReview
 }: DashboardSectionProps) {
   const counts = projects.reduce(
     (acc, project) => {
@@ -53,7 +53,7 @@ export default function DashboardSection({
           >
             My projects
           </Link>
-          {isAdmin && (
+          {canReview && (
             <Link
               href="/dashboard?tab=review"
               className={buttonVariants({ variant: tab === "review" ? "default" : "outline", size: "sm" })}
@@ -66,7 +66,7 @@ export default function DashboardSection({
           )}
         </nav>
 
-        {tab === "review" && isAdmin
+        {tab === "review" && canReview
           ? <ModerationQueue projects={pendingProjects} />
           : <MyProjects projects={projects} />}
       </div>
