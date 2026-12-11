@@ -2,6 +2,8 @@
 
 **Don't let your code gather dust. DevShipped it.**
 
+**Live:** https://dev-shipped.vercel.app
+
 devShipped is a community platform for developers and indie hackers to launch their apps, share side projects, and get real feedback through upvotes. Stop building in secret.
 
 <p align="center">
