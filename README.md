@@ -204,6 +204,10 @@ Notes:
 - Use a separate Neon database or branch for production. Local seeding and `drizzle-kit push` will otherwise modify live data.
 - The current client keys belong to a Clerk development instance; a production instance with a custom domain removes Clerk's development badge.
 
+## Building with Claude Code
+
+- [How I built the moderation dashboard with Claude Code](docs/claude-code-moderation-walkthrough.md) — the prompts, what the agent wrote, and the permission bugs found in review.
+
 ## Roadmap
 
 - Organization switching and member management UI (Clerk invitations)
