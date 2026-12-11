@@ -1,56 +1,58 @@
 # How I Built a Moderation Dashboard with Claude Code
 
-*A short walkthrough of adding an admin review queue to a Next.js app — and the permission bugs I caught during review.*
+*A short walkthrough of adding an admin review queue to a Next.js app — including a vague first prompt, a wrong permission model, and the fixes we made after review.*
 
 ## The problem
 
 devShipped lets developers submit projects. Every new project starts as `pending`. But the app had no way to approve one, so new projects never appeared in Explore. I needed a small internal tool: a review queue for admins.
 
-## The goal
+## The rule I wanted
 
-- A review tab on the dashboard.
-- Show pending projects for the organizations the reviewer manages.
-- Approve or reject with one click.
-- Only organization admins or a platform admin can use it.
-- Approved projects appear on the public site immediately.
+- Every project belongs to an organization.
+- The person who creates an organization becomes its `org:admin`.
+- An organization admin should review and publish projects in their organization.
+- A platform allowlist (`ADMIN_USER_IDS`) should be only an override.
 
-## Step 1: Describe the data and permissions first
+## My first prompt was too vague
 
-Before asking for UI, I wrote down the rules:
+My first prompt was:
 
-- `projects` has `status`, `organizationId`, and `userId`.
-- A project belongs to the organization it was submitted under.
-- An `org:admin` can publish projects in their organization.
-- A platform allowlist (`ADMIN_USER_IDS`) is an override.
+> Make a dashboard where the author can review the project status.
 
-This was the most important step. Most of the bugs I found later were permission bugs, not UI bugs.
+That sounded clear to me, but it did not define **who** is allowed to review. The agent built a queue guarded only by the platform admin allowlist. It worked, but only a super admin could review. The organization owners could not.
 
-## Step 2: Ask for a plan, then small steps
+This was my mistake, not the agent's. I had a rule in my head and did not write it down.
 
-I used a prompt like this:
+## How I fixed the requirement
 
-> Add a review tab to `/dashboard`. The tab is visible only to users who can review. Query pending projects for the organizations the user administers. Add a server action that sets status to approved or rejected, sets `approvedAt`, and updates the cache. Use the existing shadcn components. Do not add a new UI library.
+I clarified the rule:
 
-I asked for a plan first. Then I split the work into small commits: query, action, UI, permissions.
+> Every project belongs to an organization. The organization creator is an admin. Let org admins review and publish projects in their organization. Keep the platform allowlist as an override.
+
+The agent then added:
+
+- the organization-admin path, checked against Clerk memberships
+- an organization selector on the submission form
+- a review queue scoped to the organizations the reviewer administers
 
 ## What the agent wrote
 
-Claude Code wrote the first version:
+Claude Code wrote the first versions of:
 
 - the dashboard page and the review queue component
 - the server action that updates project status
-- an organization-role helper using Clerk memberships
-- the first authorization check
+- the organization-role helper
+- the first permission checks
 
-## What I changed after review
+I did not type most of the code. I defined the product rule, reviewed the diffs, tested the result, and asked for changes.
 
-1. **Authorization was too broad.** The first action checked only that the user was a *member* of the organization. A normal member could review projects. The rule should be: the author, or an `org:admin` of that organization.
+## What the review found
+
+1. **The action checked membership, not admin role.** A normal member could review projects. The rule should be: the author, or an `org:admin` of that organization.
 2. **The queue was global.** It loaded every pending project, not just the reviewer's organizations. The query needed to be scoped to the organizations the reviewer administers.
 3. **Non-admins could open the page.** The fix was a redirect before any data is read.
 4. **Pending projects were public.** The detail page did not check `status`. The fix was an approved-only filter and a real 404.
 5. **The cache did not update.** The fix was to invalidate the visibility cache after a status change, so an approved project appears immediately.
-
-The lesson: an AI pair programmer is fast at the happy path. You have to review the sad paths: unauthorized, empty, pending, and cache.
 
 ## The part I checked most carefully
 
@@ -82,6 +84,14 @@ The check runs on the server. The UI hides the button, but the server is the rea
 - I walked through the admin and non-admin code paths and checked the organization scoping in the query.
 
 If I did this again, I would test with two accounts: one organization admin and one normal member.
+
+## What I learned
+
+- A vague prompt about permissions produces a plausible but wrong rule.
+- Define the data model and the roles before asking for UI.
+- AI writes the happy path quickly; review the sad paths: unauthorized, empty, pending, and cache.
+- Read every diff. Ask for a plan. Keep commits small.
+- A dashboard is an internal tool. Check authorization on the server, not just in the UI.
 
 ## Checklist for an AI-assisted dashboard
 
