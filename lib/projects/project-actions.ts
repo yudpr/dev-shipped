@@ -9,7 +9,8 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { and, eq, sql } from "drizzle-orm";
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth/admin";
+import { isAdminUserId } from "@/lib/auth/admin";
+import { getUserOrganizations, isOrganizationAdmin } from "@/lib/auth/orgs";
 import { type CursorType, getExploreProjects } from "./project-select";
 
 type ActionResult =
@@ -32,17 +33,23 @@ export type SyncWorkspaceData =
       shouldSyncWorkspace: false
     }     
 
-export const addProjectAction = async (data: ProjectSubmitFormData): Promise<ActionResult> => {
-  let targetOrgId: string | null | undefined = null
+export const addProjectAction = async (
+  data: ProjectSubmitFormData,
+  selectedOrganizationId?: string | null
+): Promise<ActionResult> => {
   let sync: SyncWorkspaceData | null = null
 
   try {
     const { userId, orgId } = await auth();
 
-    targetOrgId = orgId
-
     if (!userId) {
       return { success: false, error: "You must be signed-in to submit." }
+    }
+
+    const validatedData = formSchema.safeParse(data)
+
+    if (!validatedData.success) {
+      return { success: false, error: "Validation Error:" + validatedData.error.issues.map(i => i.message).join("; ") + "." }
     }
 
     const client = await clerkClient()
@@ -55,13 +62,27 @@ export const addProjectAction = async (data: ProjectSubmitFormData): Promise<Act
       user.primaryEmailAddress?.emailAddress ||
       "anonymous"
 
-    if (!targetOrgId) {
+    const organizations = await getUserOrganizations(userId)
+    const requestedOrgId = selectedOrganizationId?.trim() || null
+    let targetOrgId: string | null = null
+
+    if (requestedOrgId) {
+      // Never trust the selected ID: the caller must actually belong to it.
+      if (!organizations.some(organization => organization.id === requestedOrgId)) {
+        return { success: false, error: "You don't have access to that organization." }
+      }
+      targetOrgId = requestedOrgId
+    } else if (orgId) {
+      targetOrgId = orgId
+    } else if (organizations.length > 0) {
+      targetOrgId = organizations[0]!.id
+    } else {
       const result = await createDefaultOrg()
       if (!result.success) {
         return result
       }
-      
-      if (!result.data?.sync?.shouldSyncWorkspace || !result.data.sync.newOrgId ){
+
+      if (!result.data?.sync?.shouldSyncWorkspace || !result.data.sync.newOrgId) {
         return {
           success: false,
           error: "Organization context is missing."
@@ -73,11 +94,7 @@ export const addProjectAction = async (data: ProjectSubmitFormData): Promise<Act
       }
       targetOrgId = sync.newOrgId
     }
-    const validatedData = formSchema.safeParse(data)
 
-    if (!validatedData.success) {
-      return { success: false, error: "Validation Error:" + validatedData.error.issues.map(i => i.message).join("; ") + "." }
-    }
     await db.insert(projects).values({
       ...validatedData.data,
       userId,
@@ -307,10 +324,10 @@ export const setProjectStatusAction = async (
   projectId: number,
   status: "approved" | "rejected"
 ): Promise<ActionResult> => {
-  const adminId = await requireAdmin()
+  const { userId } = await auth()
 
-  if (!adminId) {
-    return { success: false, error: "You are not authorized to review projects." }
+  if (!userId) {
+    return { success: false, error: "You must be signed-in to review projects." }
   }
 
   const validated = z
@@ -325,6 +342,27 @@ export const setProjectStatusAction = async (
   }
 
   try {
+    const [project] = await db
+      .select({ id: projects.id, organizationId: projects.organizationId })
+      .from(projects)
+      .where(eq(projects.id, validated.data.projectId))
+      .limit(1)
+
+    if (!project) {
+      return { success: false, error: "Project not found." }
+    }
+
+    // Publishing belongs to the organization: an org:admin of the project's
+    // organization can publish it. The platform allowlist is only an override.
+    const platformAdmin = isAdminUserId(userId)
+    const organizationAdmin = project.organizationId
+      ? await isOrganizationAdmin(userId, project.organizationId)
+      : false
+
+    if (!platformAdmin && !organizationAdmin) {
+      return { success: false, error: "You are not authorized to review this project." }
+    }
+
     const updated = await db
       .update(projects)
       .set({

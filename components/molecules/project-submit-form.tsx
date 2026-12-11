@@ -1,7 +1,9 @@
 "use client";
 
 import * as z from "zod";
-import { 
+import { useEffect, useState } from "react";
+import { useAuth, useOrganizationList } from "@clerk/nextjs";
+import {
   useForm,
   Controller,
   UseFormReturn,
@@ -148,12 +150,32 @@ export default function ProjectSubmitForm() {
     }
   })
   const router = useRouter()
-  
+  const { orgId: activeOrgId } = useAuth()
+  const { isLoaded, userMemberships } = useOrganizationList({
+    userMemberships: { infinite: true }
+  })
+  const memberships = userMemberships.data ?? []
+  const [ organizationId, setOrganizationId ] = useState(activeOrgId ?? "")
+
+  useEffect(() => {
+    if (organizationId) return
+    const firstOrganization = memberships[0]?.organization.id
+    if (firstOrganization) setOrganizationId(firstOrganization)
+  }, [memberships, organizationId])
+
   async function onSubmit(data: ProjectSubmitFormData) {
     let sync: SyncWorkspaceData | null = null
 
+    if (isLoaded && memberships.length > 0 && !organizationId) {
+      toast.add({
+        type: "error",
+        description: "Select an organization for this project."
+      })
+      return
+    }
+
     try {
-      const result = await addProjectAction(data)
+      const result = await addProjectAction(data, organizationId || null)
 
       if (!result.success) {
         toast.add({
@@ -195,6 +217,31 @@ export default function ProjectSubmitForm() {
     <div className="max-w-2xl mx-auto">
       <form onSubmit={form.handleSubmit(onSubmit)} id="project-submit-form" className="mb-5">
         <FieldGroup>
+          { isLoaded && memberships.length > 0 && (
+            <Field>
+              <FieldLabel htmlFor="organizationId">Organization</FieldLabel>
+              <select
+                id="organizationId"
+                value={organizationId}
+                onChange={(event) => setOrganizationId(event.target.value)}
+                className="h-8 w-full rounded-lg border border-input bg-background px-2.5 py-1 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+              >
+                {memberships.map(membership => (
+                  <option key={membership.organization.id} value={membership.organization.id}>
+                    {membership.organization.name}
+                  </option>
+                ))}
+              </select>
+              <FieldDescription>
+                This project will be published under the selected organization.
+              </FieldDescription>
+            </Field>
+          ) }
+          { isLoaded && memberships.length === 0 && (
+            <FieldDescription>
+              You don't belong to an organization yet. One will be created for you when you submit.
+            </FieldDescription>
+          ) }
           {
             formFieldKeys.map((k, index) => (
               <InputField key={index} form={form} content={formFieldContents[k]} />
