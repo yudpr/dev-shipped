@@ -20,9 +20,7 @@ type ActionResult =
       message?: string, 
       data?: {
         isSlugAvailable?: boolean,
-        sync?: SyncWorkspaceData,
-        voteCount?: number,
-        userVote?: "up" | "down" | null
+        sync?: SyncWorkspaceData
       }
     }
 
@@ -217,7 +215,7 @@ export const projectVotingAction = async (
      * mutate two tables at the same execution, projects' vote count and votes'
      * vote type.
      */
-    const vote = await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       /**
        * Serialize every vote change for this project. Without this row lock,
        * two rapid clicks both read the same vote state: the second delete or
@@ -261,14 +259,10 @@ export const projectVotingAction = async (
           .where(and(eq(votes.projectId, projectId), eq(votes.userId, userId)))
         
         const modifier = incomingVoteType === "up"? -1 : 1
-        const [updated] = await tx
+        await tx
           .update(projects)
           .set({ voteCount: sql`vote_count + ${modifier}` })
           .where(eq(projects.id, projectId))
-          .returning({ voteCount: projects.voteCount })
-
-        if (!updated) throw new Error("Vote update failed.")
-        return { voteCount: updated.voteCount, userVote: null }
 
       /**
        * Direct change if the user clicked the opposite button as the existing vote.
@@ -280,14 +274,10 @@ export const projectVotingAction = async (
           .where(and(eq(votes.projectId, projectId), eq(votes.userId, userId)))
         
         const modifier = incomingVoteType === "up"? 2 : -2
-        const [updated] = await tx
+        await tx
           .update(projects)
           .set({ voteCount: sql`vote_count + ${modifier}` })
           .where(eq(projects.id, projectId))
-          .returning({ voteCount: projects.voteCount })
-
-        if (!updated) throw new Error("Vote update failed.")
-        return { voteCount: updated.voteCount, userVote: incomingVoteType }
 
       /**
        * Brand new vote if the existing vote is none.
@@ -302,14 +292,10 @@ export const projectVotingAction = async (
           })
 
         const modifier = incomingVoteType === "up"? 1 : -1
-        const [updated] = await tx
+        await tx
           .update(projects)
           .set({ voteCount: sql`vote_count + ${modifier}` })
           .where(eq(projects.id, projectId))
-          .returning({ voteCount: projects.voteCount })
-
-        if (!updated) throw new Error("Vote update failed.")
-        return { voteCount: updated.voteCount, userVote: incomingVoteType }
       }
     })
 
@@ -317,7 +303,7 @@ export const projectVotingAction = async (
      * Re-run dynamic get-select functions.
      */
     refresh()
-    return { success: true, data: vote }
+    return { success: true }
   } catch (error) {
     console.error(error)
     return { success: false, error: "Could not sync your vote with our database servers." }
