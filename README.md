@@ -33,30 +33,34 @@ devShipped is a community platform for developers and indie hackers to launch th
 ### Submission
 
 - Validated end-to-end with **Zod** on the client and again in the server action
+- Authors choose which of their organizations the project is published under; membership is validated server-side
+- An organization is auto-created only when the author has neither a selection, an active org, nor any membership
 - Website URLs are validated as `http(s)` and open in a new tab
 - The submitter's Clerk display name is stored with the project
 - Slug auto-generated from the project name, with a lock to edit it manually
 - **Debounced live slug availability check** with stale-request guarding
 - Searchable tag combobox that also lets users create new tags
-- Submissions are stored with a `pending` status and wait in the moderation queue
+- New submissions start as `pending` and are published by an admin of the selected organization
 
-### Moderation
+### Publishing & moderation
 
-- **`/admin` review queue** for pending submissions, guarded by a Clerk user ID allowlist (`ADMIN_USER_IDS`)
-- Approve or reject a project; approving publishes it immediately and makes its detail page reachable
-- Non-admins are redirected home before any project data is read
+- Publishing is **organization-scoped**: an `org:admin` of the project's organization can approve or reject it
+- The dashboard's **Review queue** is scoped to the organizations the reviewer administers
+- **`/admin`** remains a platform-wide override for allowlisted Clerk user IDs (`ADMIN_USER_IDS`), mainly for seeded projects with no organization
+- Approving publishes immediately and expires the cached visibility check; rejecting keeps the project private and lets the author resubmit
+- Non-moderators are redirected home before any review data is read
 
 ### Dashboard
 
 - **`/dashboard`** for signed-in authors: submission counts and status badges
 - Projects scoped to the author and their active organization
 - Withdraw pending or rejected submissions and resubmit rejected ones; both actions verify ownership server-side
-- Allowlisted admins also get a **Review queue** tab, which reuses the guarded moderation actions
+- Organization admins get a **Review queue** tab scoped to the organizations they administer; platform allowlisted admins see every pending project
 
 ### Auth & workspaces
 
 - **Clerk** authentication for sign-in, sign-up, and user state
-- Users without an organization get one **auto-provisioned** on their first submission
+- Authors who belong to organizations choose one when submitting; users with no organization get one **auto-provisioned** on their first submission
 - A dedicated sync screen activates the new workspace before returning to the app
 
 ### Component library
@@ -96,7 +100,7 @@ db/
   index.ts           Pooled Neon client
   seed.ts            Seed script
 lib/
-  auth/              Admin allowlist
+  auth/              Admin allowlist and organization roles
   projects/          Read queries and server actions
 ```
 
@@ -151,9 +155,9 @@ Open [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key |
 | `CLERK_SECRET_KEY` | Yes | Clerk secret key |
 | `DATABASE_URL` | Yes | Neon Postgres connection string |
-| `ADMIN_USER_IDS` | No | Comma-separated Clerk user IDs allowed to open `/admin` |
+| `ADMIN_USER_IDS` | No | Optional platform-wide moderation override (comma-separated Clerk user IDs) |
 
-To use the moderation queue, copy your user ID from the Clerk dashboard (Users → select your user) and set `ADMIN_USER_IDS` to it, then restart the dev server.
+Organization admins publish their own organization's projects from `/dashboard?tab=review`. `ADMIN_USER_IDS` is only needed for platform-wide moderation — for example, seeded projects that have no organization.
 
 ### Database
 
@@ -200,7 +204,7 @@ Notes:
 
 ## Roadmap
 
-- Organization member management and an org switcher
+- Organization switching and member management UI (Clerk invitations)
 - Comments and feedback threads on project pages
 - Rate limiting for server actions and the public slug-check endpoint
 - Automated tests and a CI pipeline (lint, typecheck, build, Storybook tests)
