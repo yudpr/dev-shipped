@@ -1,5 +1,5 @@
 import CustomButton from "../atoms/custom-button";
-import { Rocket } from "lucide-react";
+import { LayoutDashboard, Rocket } from "lucide-react";
 import {
   Show,
   SignInButton,
@@ -20,9 +20,20 @@ function LoadingAuthActions() {
 
 export default function AuthActions() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2 sm:gap-3">
       <Suspense fallback={<LoadingAuthActions />}>
         <Show when="signed-in">
+          <CustomButton
+            href="/dashboard"
+            asLink
+            variant="ghost"
+            size="sm"
+            aria-label="Dashboard"
+            className="gap-1.5"
+          >
+            <LayoutDashboard data-icon="inline-start"/>
+            <span className="hidden sm:inline">Dashboard</span>
+          </CustomButton>
           <CustomButton href="/submit" asLink>
             <Rocket data-icon="inline-start"/>
             Submit Project
