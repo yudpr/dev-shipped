@@ -46,6 +46,13 @@ devShipped is a community platform for developers and indie hackers to launch th
 - Approve or reject a project; approving publishes it immediately and makes its detail page reachable
 - Non-admins are redirected home before any project data is read
 
+### Dashboard
+
+- **`/dashboard`** for signed-in authors: submission counts and status badges
+- Projects scoped to the author and their active organization
+- Withdraw pending or rejected submissions and resubmit rejected ones; both actions verify ownership server-side
+- Allowlisted admins also get a **Review queue** tab, which reuses the guarded moderation actions
+
 ### Auth & workspaces
 
 - **Clerk** authentication for sign-in, sign-up, and user state
@@ -77,6 +84,7 @@ The app uses the App Router with a thin route layer and a server-component read 
 ```
 app/                 Route entry points (thin wrappers around components/pages)
   admin/             Moderation queue route
+  dashboard/         Author dashboard and admin review tab
 components/
   atoms/             Primitives: buttons, inputs, badges, logo, voting button
   molecules/         Composed units: project card, voting widget, submit form
@@ -192,7 +200,7 @@ Notes:
 
 ## Roadmap
 
-- A "my submissions" dashboard so authors can track pending and approved projects
+- Organization member management and an org switcher
 - Comments and feedback threads on project pages
 - Rate limiting for server actions and the public slug-check endpoint
 - Automated tests and a CI pipeline (lint, typecheck, build, Storybook tests)
