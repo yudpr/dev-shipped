@@ -17,7 +17,7 @@ type ActionResult =
  * organization it was submitted under.
  */
 async function getOwnedProject(projectId: number) {
-  const { userId, orgId } = await auth()
+  const { userId, orgId, orgRole } = await auth()
 
   if (!userId) return null
 
@@ -34,11 +34,15 @@ async function getOwnedProject(projectId: number) {
 
   if (!project) return null
 
-  const owned =
-    project.userId === userId ||
-    (!!orgId && project.organizationId === orgId)
+  // The author can manage their own project. Organization admins can manage
+  // projects submitted under their active organization. Plain members cannot.
+  const isAuthor = project.userId === userId
+  const isOrgAdmin =
+    !!orgId &&
+    project.organizationId === orgId &&
+    orgRole === "org:admin"
 
-  return owned ? project : null
+  return isAuthor || isOrgAdmin ? project : null
 }
 
 export const withdrawProjectAction = async (
