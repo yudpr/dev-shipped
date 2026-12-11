@@ -1,11 +1,27 @@
 import { CheckCircle2, Clock, FolderOpen, LayoutDashboard, XCircle } from "lucide-react"
+import Link from "next/link"
 
 import SectionHeader from "../molecules/section-header"
 import DashboardStatCard from "../molecules/dashboard-stat-card"
+import ModerationQueue from "./moderation-queue"
 import MyProjects from "./my-projects"
-import type { DashboardProject } from "@/lib/projects/project-select"
+import { Badge } from "../ui/badge"
+import { buttonVariants } from "../ui/button"
+import type { DashboardProject, ModerationProject } from "@/lib/projects/project-select"
 
-export default function DashboardSection({ projects }: { projects: DashboardProject[] }) {
+interface DashboardSectionProps {
+  projects: DashboardProject[]
+  pendingProjects: ModerationProject[]
+  tab: "my" | "review"
+  isAdmin: boolean
+}
+
+export default function DashboardSection({
+  projects,
+  pendingProjects,
+  tab,
+  isAdmin
+}: DashboardSectionProps) {
   const counts = projects.reduce(
     (acc, project) => {
       acc[project.status] += 1
@@ -30,8 +46,31 @@ export default function DashboardSection({ projects }: { projects: DashboardProj
           <DashboardStatCard label="Rejected" value={counts.rejected} icon={XCircle} />
         </div>
 
-        <MyProjects projects={projects} />
+        <nav className="flex flex-wrap items-center gap-2" aria-label="Dashboard sections">
+          <Link
+            href="/dashboard"
+            className={buttonVariants({ variant: tab === "my" ? "default" : "outline", size: "sm" })}
+          >
+            My projects
+          </Link>
+          {isAdmin && (
+            <Link
+              href="/dashboard?tab=review"
+              className={buttonVariants({ variant: tab === "review" ? "default" : "outline", size: "sm" })}
+            >
+              Review queue
+              {pendingProjects.length > 0 && (
+                <Badge variant="secondary">{pendingProjects.length}</Badge>
+              )}
+            </Link>
+          )}
+        </nav>
+
+        {tab === "review" && isAdmin
+          ? <ModerationQueue projects={pendingProjects} />
+          : <MyProjects projects={projects} />}
       </div>
     </section>
   )
 }
+

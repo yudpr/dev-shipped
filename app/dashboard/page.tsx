@@ -4,30 +4,55 @@ import { redirect } from "next/navigation"
 
 import DashboardPage from "@/components/pages/dashboard-page"
 import SkeletonLoading from "@/components/atoms/skeleton-loading"
-import { getUserProjects } from "@/lib/projects/project-select"
+import { isAdminUserId } from "@/lib/auth/admin"
+import {
+  getProjectsByStatus,
+  getUserProjects,
+  type ModerationProject
+} from "@/lib/projects/project-select"
 
 export const metadata = {
   title: "Dashboard - devShipped"
 }
 
-export default function Dashboard() {
+type DashboardSearchParams = Promise<{ tab?: string }>
+
+export default function Dashboard({ searchParams }: { searchParams: DashboardSearchParams }) {
   return (
     <Suspense fallback={<DashboardLoading />}>
-      <DashboardContent />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   )
 }
 
-async function DashboardContent() {
+async function DashboardContent({ searchParams }: { searchParams: DashboardSearchParams }) {
   const { userId, orgId } = await auth()
 
   if (!userId) {
     redirect("/")
   }
 
-  const projects = await getUserProjects(userId, orgId ?? null)
+  const isAdmin = isAdminUserId(userId)
+  const params = await searchParams
+  const tab = isAdmin && params.tab === "review" ? "review" : "my"
 
-  return <DashboardPage projects={projects} />
+  const pendingPromise: Promise<ModerationProject[]> = tab === "review"
+    ? getProjectsByStatus("pending")
+    : Promise.resolve([])
+
+  const [ projects, pendingProjects ] = await Promise.all([
+    getUserProjects(userId, orgId ?? null),
+    pendingPromise
+  ])
+
+  return (
+    <DashboardPage
+      projects={projects}
+      pendingProjects={pendingProjects}
+      tab={tab}
+      isAdmin={isAdmin}
+    />
+  )
 }
 
 function DashboardLoading() {
