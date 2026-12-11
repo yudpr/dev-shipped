@@ -22,45 +22,59 @@ export default function SyncWorkspacePage() {
 
   useEffect(() => {
     /**
-     *  Wait until Clerk's security state is fully ready 
+     *  Wait until Clerk's security state is fully ready
      * */
     if (!isLoaded) return;
 
     /**
-     * Continue if orgId exists, otherwise, setActive orgId.
+     * Continue if orgId exists, otherwise activate the target org.
      */
     if (orgId) {
       router.replace('/')
       return
     }
 
-    const [ firstMembership ] = userMemberships.data // Changed to this form instead because using index in earlier form still returns with ... | undefined type eventhough it has a guard that checks over the array lenght.
+    /**
+     * The org id arrives in the URL from the submission action. Clerk's
+     * client-side membership list can lag behind a server-created org, so the
+     * URL id must be tried even when `userMemberships.data` is still empty.
+     */
+    const orgToActivate = newOrgId || userMemberships.data?.[0]?.organization.id
 
-    if (firstMembership) {
-      const orgToActivate = newOrgId || firstMembership.organization.id
-
-      setActive({ organization: orgToActivate })
-        .then(() => { 
-          /**
-           * Continue if success.
-           */
-          router.replace('/')
-        })
-        .catch((error) => {
-          console.error("Failed to activate workspace:", error)
-          setErrorState(true)
-      });
-      return
+    if (!orgToActivate) {
+      // Clerk is loaded but no memberships exist yet; give it a moment.
+      const timeout = setTimeout(() => setErrorState(true), 5000)
+      return () => clearTimeout(timeout)
     }
 
-    // Clerk is loaded, but no memberships exist at all after 3 seconds
-    const timeout = setTimeout(() => {
-      if (!orgId && (!userMemberships.data || userMemberships.data.length === 0)) {
-        setErrorState(true);
-      }
-    }, 3000)
+    let cancelled = false
 
-    return () => clearTimeout(timeout);
+    const activateWorkspace = async () => {
+      setErrorState(false)
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await setActive({ organization: orgToActivate })
+          if (!cancelled) router.replace('/')
+          return
+        } catch (error) {
+          console.error(`Failed to activate workspace (attempt ${attempt}):`, error)
+
+          if (attempt === 3) {
+            if (!cancelled) setErrorState(true)
+            return
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 1000))
+        }
+      }
+    }
+
+    activateWorkspace()
+
+    return () => {
+      cancelled = true
+    }
   }, [isLoaded, orgId, userMemberships.data, setActive, router, newOrgId]);
 
   if (errorState) {
@@ -70,11 +84,11 @@ export default function SyncWorkspacePage() {
         emptyStateTitle='Workspace Setup Delayed'
         emptyStateIcon={FaceSlightlyFrowning}
       >
-        <Button 
+        <Button
           variant="outline"
-          onClick={() => router.refresh()} 
+          onClick={() => window.location.reload()}
         >
-          Refresh
+          Reload page
         </Button>
       </EmptyState>
     )
