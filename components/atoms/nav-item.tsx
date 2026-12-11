@@ -16,16 +16,17 @@ export default function NavItem({
 }: NavItemProps) {
   return (
     <NavigationMenuItem>
-      <NavigationMenuLink 
+      <NavigationMenuLink
         href={href}
+        aria-label={typeof children === "string" ? children : undefined}
         className={cn(
           navigationMenuTriggerStyle(),
-          "px-3 py-2 text-muted-foreground hover:text-foreground hover:bg-muted/50",
+          "px-2 py-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 sm:px-3",
           className
         )}
       >
         <Icon />
-        {children}
+        <span className="hidden sm:inline">{children}</span>
       </NavigationMenuLink>
     </NavigationMenuItem>
   )
