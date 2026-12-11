@@ -1,6 +1,6 @@
 "use client";
 
-import { ComponentProps, startTransition, useOptimistic } from "react";
+import { ComponentProps, startTransition, useRef, useState } from "react";
 import ProjectVotingButton from "../atoms/project-voting-button";
 import { Triangle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,40 +39,61 @@ export default function ProjectVoting({
   size,
   projectId
 }: ProjectVotingProps) {
-  const [ optimisticVotes, setOptimisticVotes ] = useOptimistic(
-    { votes, userVote },
-    (state, incomingVote: IncomingVote) => {
-      const undoing = state.userVote === incomingVote
-      const switching = state.userVote !== null && !undoing
-      const amount = undoing
-        ? incomingVote === "up" ? -1 : 1
-        : switching
-          ? incomingVote === "up" ? 2 : -2
-          : incomingVote === "up" ? 1 : -1
-
-      return {
-        votes: state.votes + amount,
-        userVote: undoing ? null : incomingVote
-      }
-    }
-  )
+  /**
+   * Keep the confirmed vote locally. Explore keeps its own copy of the
+   * project list and ignores refreshed server props, so relying on props
+   * alone made the optimistic value snap back to the stale count as soon as
+   * the request finished.
+   */
+  const [ voteState, setVoteState ] = useState<{ votes: number; userVote: "up" | "down" | null }>({
+    votes,
+    userVote
+  })
+  const requestId = useRef(0)
 
   const votingHandler = (incomingVote: IncomingVote) => {
-    startTransition(async () => {
-      
-      setOptimisticVotes(incomingVote)
+    const id = ++requestId.current
+    const previous = voteState
+    const undoing = previous.userVote === incomingVote
+    const switching = previous.userVote !== null && !undoing
+    const amount = undoing
+      ? incomingVote === "up" ? -1 : 1
+      : switching
+        ? incomingVote === "up" ? 2 : -2
+        : incomingVote === "up" ? 1 : -1
 
+    setVoteState({
+      votes: previous.votes + amount,
+      userVote: undoing ? null : incomingVote
+    })
+
+    startTransition(async () => {
       try {
         const result = await projectVotingAction(projectId, incomingVote)
-        
+
+        // A newer click has superseded this response.
+        if (id !== requestId.current) return
+
         if (!result.success) {
+          setVoteState(previous)
           toast.add({
             type: "error",
             description: result.error
-          })  
+          })
+          return
+        }
+
+        if (result.data?.voteCount !== undefined) {
+          setVoteState({
+            votes: result.data.voteCount,
+            userVote: result.data.userVote ?? null
+          })
         }
       } catch (error) {
+        if (id !== requestId.current) return
+
         console.error(error)
+        setVoteState(previous)
         toast.add({
           type: "error",
           description: "Network error. Please check your connection, then try again."
@@ -88,16 +109,16 @@ export default function ProjectVoting({
         className
     )}>
       <ProjectVotingButton 
-        aria-pressed={optimisticVotes.userVote === "up"}
+        aria-pressed={voteState.userVote === "up"}
         intent="up-vote"
         size={size}
         onClick={() => { votingHandler("up") }}
       >
         <Triangle className="size-4 fill-current stroke-0"/>
       </ProjectVotingButton>
-      <span className="text-base font-semibold transition-colors text-foreground">{optimisticVotes.votes}</span>
+      <span className="text-base font-semibold transition-colors text-foreground">{voteState.votes}</span>
       <ProjectVotingButton 
-        aria-pressed={optimisticVotes.userVote === "down"}
+        aria-pressed={voteState.userVote === "down"}
         intent="down-vote"
         size={size}
         onClick={() => { votingHandler("down") }}
