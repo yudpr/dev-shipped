@@ -51,8 +51,8 @@ export default function ProjectVoting({
           : incomingVote === "up" ? 1 : -1
 
       return {
-        votes: Math.max(0, state.votes + amount),
-        userVote: undoing ? null : incomingVote   
+        votes: state.votes + amount,
+        userVote: undoing ? null : incomingVote
       }
     }
   )
